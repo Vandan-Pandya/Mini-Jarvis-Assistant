@@ -1,0 +1,427 @@
+# CYPHER — Project Overview & Architecture Specification
+
+## 1. Project Introduction
+
+**Project Name:** Cypher  
+**Project Type:** Personal AI Desktop Assistant  
+**Primary Language:** Python  
+**Deployment:** Local Windows machine with cloud LLM integration.
+
+Cypher is a personal AI assistant designed to operate a computer through natural language and voice commands.
+
+The long-term objective is to build an intelligent, voice-controlled assistant capable of interacting with local applications, managing files, controlling system functions, browsing the internet, and executing complex multi-step tasks.
+
+Cypher should function as an intelligent agent rather than a conventional chatbot.
+
+The user communicates with Cypher through voice. A speech recognition component converts the voice into text, a cloud-based LLM understands the request and prepares an execution plan, and the local Python agent executes that plan using predefined scripts.
+
+The system should prioritize privacy, modularity, execution speed, reliability, and extensibility.
+
+---
+
+## 2. Core Architectural Philosophy
+
+Cypher will follow a separation-of-responsibilities architecture.
+
+There will be three major components:
+
+1. **Intelligence Layer:** Understands user requests and creates execution plans.
+2. **Local Agent Layer (Jarvis):** Manages tools, databases, validation, and actual execution.
+3. **Storage Layer:** Maintains information about available capabilities, parameters, permissions, and execution history.
+
+The LLM should never directly execute arbitrary Python code or access the local database.
+
+The LLM is responsible for deciding WHAT should happen.
+
+The local agent is responsible for deciding HOW the task is safely executed.
+
+---
+
+## 3. Proposed Technology Stack
+
+| Component | Technology |
+|---|---|
+| Programming language | Python |
+| Speech recognition | Faster-Whisper (proposed) |
+| Main LLM | Groq or Google Gemini (to be evaluated) |
+| Database | PostgreSQL |
+| Database communication | MCP Server |
+| Local execution | Python |
+| Operating system | Windows |
+| Communication | API requests and structured JSON |
+
+### Speech Recognition
+
+The user speaks directly to Cypher.
+
+The speech recognition system converts audio into text locally.
+
+Faster-Whisper is the current preferred candidate because the target machine runs Windows.
+
+WhisperKit was initially considered, but its native Apple-platform focus makes Faster-Whisper a more appropriate candidate for the existing Windows environment.
+
+### Main LLM
+
+The main LLM will run through a cloud API.
+
+Two candidates are being considered:
+
+- Groq: Primarily for low-latency inference.
+- Google Gemini: For reasoning capabilities and complex task planning.
+
+The final provider and model have not yet been selected.
+
+The architecture should ideally allow changing the LLM provider without rewriting the rest of Cypher.
+
+---
+
+## 4. Main Workflow
+
+This is the most important part of the architecture.
+
+### Step 1 — Voice Input
+
+The user speaks a command.
+
+The local speech recognition component listens and converts the audio into text.
+
+Example:
+
+"Find my Python project, open it in VS Code, and run the application."
+
+### Step 2 — Prompt Construction
+
+The local Jarvis agent receives the transcribed request.
+
+It communicates with the MCP server to retrieve relevant information about available capabilities from PostgreSQL.
+
+The prompt builder combines:
+
+- Original user request.
+- Relevant script descriptions.
+- Available script IDs.
+- Required parameters.
+- Relevant execution constraints.
+
+Only relevant capability summaries should be sent to the LLM, rather than the entire database.
+
+### Step 3 — Main LLM Processing
+
+The prompt is sent to the selected cloud LLM through an API.
+
+The LLM must understand the user's intent and generate a complete multi-action execution plan.
+
+**Important requirement: The preferred workflow is ONE initial LLM API call per user request.**
+
+The LLM should not generate a conversational explanation when the agent expects an execution plan.
+
+It should return structured JSON containing the required actions, parameters, dependencies, and execution order.
+
+### Step 4 — Local Plan Validation
+
+The local Jarvis agent receives the execution plan.
+
+Before executing anything, it must:
+
+- Validate the JSON structure.
+- Check that every script ID exists.
+- Validate all required parameters.
+- Verify parameter types.
+- Check permissions.
+- Identify dependencies between actions.
+- Request user confirmation for sensitive or destructive actions.
+
+Unknown script IDs and invalid parameters must never be executed.
+
+### Step 5 — Multi-Action Execution
+
+The local execution engine executes the validated plan.
+
+It should:
+
+- Execute independent actions without unnecessary waiting.
+- Execute dependent actions in the correct order.
+- Pass outputs from earlier actions to subsequent actions.
+- Track execution status.
+- Handle failures without blindly continuing dependent operations.
+
+The execution engine should not make an additional LLM API call for every individual script.
+
+### Step 6 — Completion Report
+
+Once execution finishes, Jarvis should return a meaningful result.
+
+It should report:
+
+- Successfully completed actions.
+- Failed actions.
+- Relevant outputs.
+- Any actions that were skipped.
+- Whether the overall task was completed.
+
+If an unexpected failure requires the LLM to modify its plan, an optional recovery/replanning API call may be made. This should not be part of the normal execution path.
+
+---
+
+## 5. Database Architecture — PostgreSQL
+
+PostgreSQL will act as the central registry and information store for Cypher's capabilities.
+
+The database will NOT initially store executable Python code.
+
+Actual executable functions will remain in separate Python files/modules.
+
+The database will maintain metadata about these functions.
+
+### Proposed tables
+
+**1. scripts**
+
+Stores registered capabilities.
+
+Possible fields:
+- script_id
+- script_name
+- description
+- category_id
+- module/function reference
+- enabled status
+
+**2. parameters**
+
+Stores information about the arguments required by each script.
+
+Possible fields:
+- parameter_id
+- script_id
+- parameter_name
+- data_type
+- required status
+- description
+- default value
+
+**3. categories**
+
+Organizes scripts into groups.
+
+Examples:
+- Applications
+- File Management
+- Browser
+- System Controls
+- Productivity
+
+**4. permissions**
+
+Defines which actions require user confirmation and which operations are permitted.
+
+**5. execution_logs**
+
+Maintains an execution history.
+
+Possible fields:
+- execution_id
+- script_id
+- parameters
+- execution_status
+- execution_timestamp
+- result/error information
+
+These are proposed logical tables. Inspect the existing project before implementing or changing any schema.
+
+---
+
+## 6. MCP Server — Database Access Boundary
+
+MCP will provide the controlled communication interface between the local Jarvis agent and PostgreSQL.
+
+Important security requirement:
+
+**Only the local Jarvis agent should access PostgreSQL through the MCP server.**
+
+The cloud LLM must NOT receive:
+
+- PostgreSQL credentials.
+- Database connection strings.
+- Unrestricted database access.
+- Direct SQL execution capabilities.
+
+The LLM receives only summarized information about available scripts and their parameters.
+
+The MCP server should expose narrowly scoped operations such as:
+
+- Retrieve available capabilities.
+- Retrieve script details.
+- Retrieve parameter definitions.
+- Check whether a script is enabled.
+- Retrieve relevant execution metadata.
+
+Do not expose arbitrary SQL execution to the LLM.
+
+Use restricted database permissions and parameterized queries.
+
+---
+
+## 7. Multi-Action Planning System
+
+Cypher must support complex requests involving multiple operations.
+
+Example:
+
+"Open Chrome, search for Python tutorials, create a folder called Python Resources, and save the useful links in that folder."
+
+The LLM should produce a plan conceptually similar to:
+
+1. Open Chrome.
+2. Search the internet for Python tutorials.
+3. Create the Python Resources folder.
+4. Save the collected links into a file inside that folder.
+
+The plan should contain:
+
+- Unique step identifiers.
+- Script IDs.
+- Required parameters.
+- Execution dependencies.
+- Expected outputs or output references.
+
+Dependencies are important.
+
+For example, saving search results requires the search action to finish first, but creating a folder can happen independently.
+
+The execution engine should support sequential execution and safe parallel execution of independent actions.
+
+---
+
+## 8. Performance Requirements
+
+Performance is an important concern.
+
+Cypher should minimize unnecessary processing and API latency.
+
+Priorities:
+
+1. Keep speech recognition local.
+2. Avoid repeatedly loading unnecessary resources.
+3. Retrieve only relevant database records.
+4. Send concise capability summaries to the LLM.
+5. Use structured JSON responses.
+6. Minimize the number of cloud API calls.
+7. Avoid repeated database initialization.
+8. Execute independent actions efficiently.
+9. Measure the latency of every major pipeline stage.
+
+The system should record timings for:
+
+- Audio transcription.
+- Database retrieval.
+- Prompt construction.
+- LLM API response.
+- Plan validation.
+- Local execution.
+- Total response time.
+
+Optimization decisions should be based on actual measurements.
+
+---
+
+## 9. Security and Reliability
+
+Cypher is intended to control the user's actual computer.
+
+Therefore, security is a fundamental requirement.
+
+- Never execute arbitrary Python code returned by the LLM.
+- Execute only locally registered functions.
+- Validate all script IDs and parameters.
+- Restrict database access to the local agent.
+- Keep API keys and credentials outside source code.
+- Require confirmation for destructive actions.
+- Do not execute actions with invalid permissions.
+- Maintain execution logs.
+- Handle exceptions and failed actions gracefully.
+- Never allow a failed prerequisite to silently trigger dependent actions.
+
+The LLM should be treated as a planner, not a trusted execution authority.
+
+---
+
+## 10. Development Approach
+
+**IMPORTANT: Existing code already exists.**
+
+Do not rebuild Cypher from scratch.
+
+Before making modifications:
+
+1. Inspect the entire existing project structure.
+2. Identify the current voice input and Whisper implementation.
+3. Understand the existing API integration.
+4. Identify how scripts are currently registered and executed.
+5. Inspect existing database-related code, if any.
+6. Understand how the local agent communicates with other components.
+7. Identify reusable modules and existing working functionality.
+
+Then prepare a migration plan.
+
+Do not delete or replace working components unnecessarily.
+
+Avoid introducing duplicate functionality.
+
+Preserve existing functionality wherever possible.
+
+Implement the new architecture incrementally, testing each component before moving to the next.
+
+Do not generate an entirely new codebase before understanding the existing one.
+
+---
+
+## 11. Current Decisions vs Pending Decisions
+
+### Agreed architectural decisions
+
+- Cypher will use a local Python agent.
+- The main LLM will operate through a cloud API.
+- PostgreSQL will be the database.
+- The local Jarvis agent will access PostgreSQL through MCP.
+- The LLM will receive capability summaries, not database access.
+- Python executable scripts will remain separate from database metadata.
+- The LLM will generate complete multi-action execution plans.
+- One initial LLM API call is the preferred execution workflow.
+- The local agent will validate and execute the plan.
+
+### Still to be finalized
+
+- Groq vs Gemini and the exact model.
+- Final speech recognition implementation and model size.
+- Existing project restructuring requirements.
+- Final PostgreSQL schema.
+- MCP server implementation details.
+- Exact execution-plan JSON schema.
+- Failure recovery and replanning behavior.
+- Parallel execution rules.
+
+---
+
+## 12. Instructions to the Development Agent
+
+Your first responsibility is to understand the existing Cypher codebase.
+
+Do not immediately start writing code.
+
+First provide:
+
+1. A summary of the existing project structure.
+2. An explanation of the current execution workflow.
+3. A list of existing modules that can be reused.
+4. A list of missing components required by the proposed architecture.
+5. Any architectural conflicts between the current implementation and the proposed design.
+6. A step-by-step migration plan.
+
+After presenting the analysis, wait for the user's approval before making major structural changes.
+
+The user prefers interactive, step-by-step development rather than receiving a massive code dump.
+
+All implementation decisions should prioritize modularity, privacy, performance, maintainability, and reliability.
+
+**Final objective:** Build Cypher into a fast, intelligent, voice-controlled personal desktop agent capable of planning and executing complex real-world computer operations through a secure local execution architecture.
