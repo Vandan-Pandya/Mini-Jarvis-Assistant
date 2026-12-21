@@ -19,75 +19,23 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from central_server.database.connection import Base
 
 
-# 1. CONVERSATIONS TABLE
-class Conversation(Base):
-    """A chat/task session stored for Cypher."""
-
-    __tablename__ = "conversations"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    title: Mapped[str] = mapped_column(String(255), default="New Conversation")
-
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-    messages = relationship(
-        "Message", back_populates="conversation", cascade="all, delete-orphan"
-    )
-
-
-# 3. MESSAGES TABLE
+# 1. MESSAGES TABLE
 class Message(Base):
-    """Individual user or assistant messages belonging to a conversation."""
+    """User prompts and task requests sent to Cypher."""
 
     __tablename__ = "messages"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-
-    conversation_id: Mapped[int] = mapped_column(
-        ForeignKey("conversations.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-
-    role: Mapped[str] = mapped_column(String(20), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
+        DateTime(timezone=True), server_default=func.now(), index=True
     )
 
-    conversation = relationship("Conversation", back_populates="messages")
+    execution_logs = relationship("ExecutionLog", back_populates="message")
 
 
-# 4. DEVICES TABLE
-class Device(Base):
-    """Desktop/client devices registered for local execution."""
-
-    __tablename__ = "devices"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-
-    device_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    device_type: Mapped[str] = mapped_column(String(50), default="desktop")
-
-    # Store a hash of the device token, never the raw token.
-    token_hash: Mapped[str | None] = mapped_column(
-        String(255), unique=True, nullable=True
-    )
-
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    last_seen_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-
-# 5. CATEGORIES TABLE
+# 2. CATEGORIES TABLE
 class Category(Base):
     """Logical groupings for registered Cypher capabilities (e.g., Browser, Files)."""
 
@@ -104,7 +52,7 @@ class Category(Base):
     scripts = relationship("Script", back_populates="category")
 
 
-# 6. SCRIPTS TABLE (Capability Registry)
+# 3. SCRIPTS TABLE (Capability Registry)
 class Script(Base):
     """Metadata registry of pre-written Python tasks Cypher can plan and run."""
 
@@ -120,8 +68,6 @@ class Script(Base):
         index=True,
     )
 
-    module_path: Mapped[str] = mapped_column(String(255), nullable=False)
-    function_name: Mapped[str] = mapped_column(String(100), nullable=False)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     created_at: Mapped[datetime] = mapped_column(
@@ -141,7 +87,7 @@ class Script(Base):
     execution_logs = relationship("ExecutionLog", back_populates="script")
 
 
-# 7. PARAMETERS TABLE
+# 4. PARAMETERS TABLE
 class Parameter(Base):
     """Argument definitions (type, required flag, default) for each Script."""
 
@@ -163,7 +109,7 @@ class Parameter(Base):
     script = relationship("Script", back_populates="parameters")
 
 
-# 8. PERMISSIONS TABLE
+# 5. PERMISSIONS TABLE
 class Permission(Base):
     """Execution policy controlling whether a script is allowed or needs confirmation."""
 
@@ -183,28 +129,31 @@ class Permission(Base):
     script = relationship("Script", back_populates="permission")
 
 
-# 9. EXECUTION LOGS TABLE
+# 6. EXECUTION LOGS TABLE
 class ExecutionLog(Base):
-    """Audit log recording every planned script execution, parameters, status, and timing."""
+    """Audit log written by Cypher for every task attempt, outcome, and timing."""
 
     __tablename__ = "execution_logs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    script_id: Mapped[str] = mapped_column(
-        ForeignKey("scripts.id", ondelete="RESTRICT"), nullable=False, index=True
+    script_id: Mapped[str | None] = mapped_column(
+        ForeignKey("scripts.id", ondelete="RESTRICT"), nullable=True, index=True
     )
-    conversation_id: Mapped[int | None] = mapped_column(
-        ForeignKey("conversations.id", ondelete="SET NULL"), nullable=True, index=True
+    message_id: Mapped[int | None] = mapped_column(
+        ForeignKey("messages.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
     parameters: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     execution_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     result: Mapped[str | None] = mapped_column(Text, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    timings: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     executed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )
 
     script = relationship("Script", back_populates="execution_logs")
+    message = relationship("Message", back_populates="execution_logs")

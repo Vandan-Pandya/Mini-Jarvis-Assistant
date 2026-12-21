@@ -1,6 +1,7 @@
 """LLM Planner — uses Qwen 1.7B to choose registered tasks and return a JSON plan."""
 
 import json
+import time
 from ollama import chat
 
 from central_server.database.registry_service import get_enabled_capabilities
@@ -10,12 +11,22 @@ from local_agent.tasks import TASK_REGISTRY, get_desktop_dir
 MODEL = "qwen3:1.7b"
 
 
-def _build_capabilities_summary() -> str:
-    """Load enabled tasks from PostgreSQL (falling back to TASK_REGISTRY if needed)."""
+def _elapsed_ms(start: float) -> int:
+    """Return elapsed wall-clock time since start in integer milliseconds."""
+    return int((time.perf_counter() - start) * 1000)
+
+
+def _build_capabilities_summary() -> tuple[str, int]:
+    """Load enabled tasks from PostgreSQL (falling back to TASK_REGISTRY if needed).
+
+    Returns (formatted_capabilities_text, db_retrieval_ms).
+    """
+    t_db = time.perf_counter()
     try:
         db_caps = get_enabled_capabilities()
     except Exception:
         db_caps = []
+    db_retrieval_ms = _elapsed_ms(t_db)
 
     if db_caps:
         lines: list[str] = []
@@ -27,7 +38,7 @@ def _build_capabilities_summary() -> str:
                 f"  parameters: {params_desc}\n"
                 f"  required: {cap['required']}"
             )
-        return "\n".join(lines)
+        return "\n".join(lines), db_retrieval_ms
 
     lines = []
     for spec in TASK_REGISTRY.values():
@@ -38,7 +49,7 @@ def _build_capabilities_summary() -> str:
             f"  parameters: {params_desc}\n"
             f"  required: {list(spec.required)}"
         )
-    return "\n".join(lines)
+    return "\n".join(lines), db_retrieval_ms
 
 
 def _get_desktop_snapshot() -> str:
@@ -59,11 +70,16 @@ def _get_desktop_snapshot() -> str:
     )
 
 
-def create_execution_plan(user_request: str) -> ExecutionPlan:
-    """Send user request + available task definitions to Qwen 1.7B in one call."""
-    capabilities = _build_capabilities_summary()
-    snapshot = _get_desktop_snapshot()
+def create_execution_plan_with_metrics(
+    user_request: str,
+) -> tuple[ExecutionPlan, dict[str, int]]:
+    """Generate a JSON execution plan in one LLM call and return stage timings (ms)."""
+    t_plan_start = time.perf_counter()
 
+    capabilities, db_retrieval_ms = _build_capabilities_summary()
+
+    t_prompt = time.perf_counter()
+    snapshot = _get_desktop_snapshot()
     system_prompt = (
         "You are the planner for Cypher. You NEVER execute commands yourself.\n"
         "Your ONLY job is to map the user's request to a JSON execution plan using ONLY "
@@ -76,7 +92,9 @@ def create_execution_plan(user_request: str) -> ExecutionPlan:
         f"Registered Tasks:\n{capabilities}\n\n"
         f"Current Desktop Folders:\n{snapshot}"
     )
+    prompt_build_ms = _elapsed_ms(t_prompt)
 
+    t_llm = time.perf_counter()
     response = chat(
         model=MODEL,
         messages=[
@@ -87,4 +105,19 @@ def create_execution_plan(user_request: str) -> ExecutionPlan:
         format=ExecutionPlan.model_json_schema(),
         options={"num_ctx": 4096, "temperature": 0.0},
     )
-    return ExecutionPlan.model_validate_json(response.message.content)
+    plan = ExecutionPlan.model_validate_json(response.message.content)
+    llm_ms = _elapsed_ms(t_llm)
+
+    timings = {
+        "db_retrieval_ms": db_retrieval_ms,
+        "prompt_build_ms": prompt_build_ms,
+        "llm_ms": llm_ms,
+        "planning_total_ms": _elapsed_ms(t_plan_start),
+    }
+    return plan, timings
+
+
+def create_execution_plan(user_request: str) -> ExecutionPlan:
+    """Send user request + available task definitions to Qwen 1.7B in one call."""
+    plan, _ = create_execution_plan_with_metrics(user_request)
+    return plan

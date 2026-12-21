@@ -12,15 +12,48 @@ import webbrowser
 
 
 @dataclass(frozen=True)
+class ParameterSpec:
+    """Metadata for a single task parameter (single source of truth for runtime and DB seeding)."""
+
+    name: str
+    data_type: str
+    description: str
+    is_required: bool = True
+    default_value: str | None = None
+
+
+@dataclass(frozen=True)
 class TaskSpec:
     """Metadata and callable handler for a registered local task."""
 
     script_id: str
+    script_name: str
+    category: str
     description: str
-    parameters: dict[str, str]
-    required: tuple[str, ...]
+    parameter_specs: tuple[ParameterSpec, ...]
     requires_confirmation: bool
     handler: Callable[..., str]
+    is_enabled: bool = True
+    is_allowed: bool = True
+    risk_level: str = "low"
+    permission_notes: str | None = None
+
+    @property
+    def parameters(self) -> dict[str, str]:
+        """Return parameter descriptions keyed by parameter name for planner/executor."""
+        return {
+            p.name: (
+                f"{p.data_type} — {p.description}"
+                if p.is_required
+                else f"{p.data_type} (optional) — {p.description}"
+            )
+            for p in self.parameter_specs
+        }
+
+    @property
+    def required(self) -> tuple[str, ...]:
+        """Return names of required parameters."""
+        return tuple(p.name for p in self.parameter_specs if p.is_required)
 
 
 def get_desktop_dir() -> Path:
@@ -85,9 +118,10 @@ def open_folder(folder_name: str) -> str:
     return f"Opened folder in Explorer: {target}"
 
 
-def list_folders(parent_folder: str = "") -> str:
+def list_folders(parent_folder: str | None = "") -> str:
     """List folders on Desktop or inside a specific subfolder on Desktop."""
-    base = find_desktop_folder(parent_folder) if parent_folder.strip() else get_desktop_dir()
+    cleaned = (parent_folder or "").strip()
+    base = find_desktop_folder(cleaned) if cleaned else get_desktop_dir()
     folders = sorted(p.name for p in base.iterdir() if p.is_dir())
     if not folders:
         return f"No subfolders found in {base}"
@@ -115,34 +149,75 @@ def open_url(url: str) -> str:
 TASK_REGISTRY: dict[str, TaskSpec] = {
     "open_folder": TaskSpec(
         script_id="open_folder",
+        script_name="Open Desktop Folder",
+        category="File Management",
         description="Open an existing folder on the user's Desktop (or inside Projects) in File Explorer.",
-        parameters={"folder_name": "string — folder name or relative path from Desktop, e.g. 'Projects/questions' or 'DSA'"},
-        required=("folder_name",),
+        parameter_specs=(
+            ParameterSpec(
+                name="folder_name",
+                data_type="string",
+                description="Folder name or relative path from Desktop, e.g. 'Projects/questions' or 'DSA'.",
+                is_required=True,
+            ),
+        ),
         requires_confirmation=False,
+        risk_level="low",
+        permission_notes="Read-only navigation inside Desktop.",
         handler=open_folder,
     ),
     "list_folders": TaskSpec(
         script_id="list_folders",
+        script_name="List Desktop Folders",
+        category="File Management",
         description="List subfolders on the user's Desktop or inside a Desktop subfolder.",
-        parameters={"parent_folder": "string (optional) — subfolder name like 'Projects', or empty for Desktop root"},
-        required=(),
+        parameter_specs=(
+            ParameterSpec(
+                name="parent_folder",
+                data_type="string",
+                description="Subfolder name like 'Projects', or empty for Desktop root.",
+                is_required=False,
+                default_value="",
+            ),
+        ),
         requires_confirmation=False,
+        risk_level="low",
+        permission_notes="Read-only directory listing.",
         handler=list_folders,
     ),
     "create_folder": TaskSpec(
         script_id="create_folder",
+        script_name="Create Desktop Folder",
+        category="File Management",
         description="Create a new folder on the user's Desktop.",
-        parameters={"folder_name": "string — relative folder path to create, e.g. 'College_work' or 'Projects/demo'"},
-        required=("folder_name",),
+        parameter_specs=(
+            ParameterSpec(
+                name="folder_name",
+                data_type="string",
+                description="Relative folder path to create, e.g. 'College_work' or 'Projects/demo'.",
+                is_required=True,
+            ),
+        ),
         requires_confirmation=True,
+        risk_level="medium",
+        permission_notes="Modifies filesystem inside Desktop.",
         handler=create_folder,
     ),
     "open_url": TaskSpec(
         script_id="open_url",
+        script_name="Open Website URL",
+        category="Browser",
         description="Open a website URL in the default browser.",
-        parameters={"url": "string — full URL starting with https:// or http://"},
-        required=("url",),
+        parameter_specs=(
+            ParameterSpec(
+                name="url",
+                data_type="string",
+                description="Full URL starting with https:// or http://.",
+                is_required=True,
+            ),
+        ),
         requires_confirmation=False,
+        risk_level="low",
+        permission_notes="Launches http/https URL in browser.",
         handler=open_url,
     ),
 }

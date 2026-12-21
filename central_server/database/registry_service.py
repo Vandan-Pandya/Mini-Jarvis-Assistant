@@ -5,11 +5,11 @@ touches PostgreSQL directly. Later, the MCP server can wrap these exact function
 """
 
 from typing import Any
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import joinedload
 
 from central_server.database.connection import SessionLocal
-from central_server.database.models import ExecutionLog, Permission, Script
+from central_server.database.models import ExecutionLog, Message, Permission, Script
 
 
 def get_enabled_capabilities() -> list[dict[str, Any]]:
@@ -70,30 +70,80 @@ def get_script_policy(script_id: str) -> dict[str, Any] | None:
         }
 
 
+def save_message(content: str) -> dict[str, Any]:
+    """Persist a user prompt/task message and return its serialized fields."""
+    with SessionLocal() as db:
+        entry = Message(content=content.strip())
+        db.add(entry)
+        db.commit()
+        db.refresh(entry)
+        return {
+            "id": entry.id,
+            "content": entry.content,
+            "created_at": entry.created_at,
+        }
+
+
+def get_messages(limit: int = 50) -> list[dict[str, Any]]:
+    """Return stored user prompts/messages, newest first."""
+    with SessionLocal() as db:
+        statement = (
+            select(Message)
+            .order_by(Message.created_at.desc(), Message.id.desc())
+            .limit(limit)
+        )
+        rows = db.scalars(statement).all()
+        return [
+            {
+                "id": r.id,
+                "content": r.content,
+                "created_at": r.created_at,
+            }
+            for r in rows
+        ]
+
+
 def log_execution(
-    script_id: str,
+    script_id: str | None,
     parameters: dict[str, Any],
     execution_status: str,
+    summary: str | None = None,
     result: str | None = None,
     error_message: str | None = None,
     duration_ms: int | None = None,
-    conversation_id: int | None = None,
+    message_id: int | None = None,
+    timings: dict[str, Any] | None = None,
 ) -> int:
     """Persist one execution log entry and return its ID."""
     with SessionLocal() as db:
         entry = ExecutionLog(
             script_id=script_id,
-            conversation_id=conversation_id,
+            message_id=message_id,
             parameters=parameters,
             execution_status=execution_status,
+            summary=summary,
             result=result,
             error_message=error_message,
             duration_ms=duration_ms,
+            timings=timings,
         )
         db.add(entry)
         db.commit()
         db.refresh(entry)
         return entry.id
+
+
+def update_execution_timings(log_ids: list[int], timings: dict[str, Any]) -> None:
+    """Attach finalized stage/end-to-end timings to the execution log rows for one command."""
+    if not log_ids:
+        return
+    with SessionLocal() as db:
+        db.execute(
+            update(ExecutionLog)
+            .where(ExecutionLog.id.in_(log_ids))
+            .values(timings=timings)
+        )
+        db.commit()
 
 
 def get_recent_executions(limit: int = 10) -> list[dict[str, Any]]:
@@ -109,12 +159,14 @@ def get_recent_executions(limit: int = 10) -> list[dict[str, Any]]:
             {
                 "id": r.id,
                 "script_id": r.script_id,
-                "conversation_id": r.conversation_id,
+                "message_id": r.message_id,
                 "parameters": r.parameters,
                 "execution_status": r.execution_status,
+                "summary": r.summary,
                 "result": r.result,
                 "error_message": r.error_message,
                 "duration_ms": r.duration_ms,
+                "timings": r.timings,
                 "executed_at": r.executed_at.isoformat() if r.executed_at else None,
             }
             for r in rows

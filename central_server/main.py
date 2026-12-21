@@ -3,7 +3,7 @@
 from fastapi import FastAPI, HTTPException, status
 
 from central_server.api.agent import router as agent_router
-from central_server.api.conversation import router as conversation_router
+from central_server.api.messages import router as messages_router
 from central_server.api.schemas import VerifyRequest
 from central_server.config import OWNER_NAME
 from central_server.services.owner_auth import verify_passcode
@@ -15,7 +15,7 @@ app = FastAPI(
     version="0.4.0",
 )
 
-app.include_router(conversation_router)
+app.include_router(messages_router)
 app.include_router(agent_router)
 
 
