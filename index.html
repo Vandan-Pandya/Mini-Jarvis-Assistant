@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Cypher – Connected</title>
+<meta name="claude:search" content="Interactive demo of Cypher, a futuristic Jarvis-style voice assistant dashboard. Animated glowing orb with idle, listening, thinking, speaking and error states, live feed, mission timeline, system rings, memory map, agents, model status, quick commands and a Talk to Cypher voice bar. Dark cyan sci-fi HUD.">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{background:#050810;scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%}
+body{margin:0;background:#050810;color:#e6f1ff;font-family:'JetBrains Mono',monospace}
+button,input{font-family:inherit}button{cursor:pointer}
+input::placeholder{color:#8da2b8}
+.root{--c:#22d3ee;--bar:.9s;--d:.13s;--lo:.25;--hi:1;--spin:24s;--spin2:14s;--glow:4s;--rip:2.6s;position:relative;isolation:isolate;min-height:100%;box-sizing:border-box;padding:20px 28px;display:flex;flex-direction:column;gap:18px}
+.root:has(#s-idle:checked){--bar:3s;--lo:.15;--hi:.35;--spin:60s;--spin2:40s;--glow:5s}
+.root:has(#s-think:checked){--bar:1.1s;--d:.12s;--lo:.1;--hi:.55;--spin:3s;--spin2:2s;--glow:1.5s}
+.root:has(#s-speak:checked){--bar:.45s;--d:.07s;--lo:.3;--hi:1.15;--spin:16s;--spin2:9s;--glow:1s;--rip:1.3s}
+.root:has(#s-err:checked){--c:#ff5d6c;--bar:.5s;--lo:.08;--hi:.2;--glow:.5s}
+.bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.gl{position:absolute;inset:0;background-image:linear-gradient(rgba(34,211,238,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.07) 1px,transparent 1px);background-image:linear-gradient(color-mix(in srgb,var(--c) 8%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--c) 8%,transparent) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse at center,#000 25%,transparent 80%);mask-image:radial-gradient(ellipse at center,#000 25%,transparent 80%);animation:gmove 14s linear infinite}
+.scan{position:absolute;left:0;right:0;top:0;height:140px;background:linear-gradient(transparent,rgba(34,211,238,.08),transparent);background:linear-gradient(transparent,color-mix(in srgb,var(--c) 10%,transparent),transparent);animation:scan 9s linear infinite}
+.pt{position:absolute;bottom:-10px;width:3px;height:3px;border-radius:50%;background:#22d3ee;background:var(--c);box-shadow:0 0 6px var(--c);opacity:.5;animation:rise var(--t) linear var(--dl) infinite}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;min-height:48px}
+.pill{justify-self:start;display:flex;align-items:center;gap:10px;border:1px solid #1d4560;border-radius:22px;padding:10px 16px;font-size:11px;letter-spacing:.14em;color:var(--c);white-space:nowrap}
+.dt{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.nm{font-family:'Orbitron','Space Grotesk',sans-serif;font-weight:900;font-size:26px;letter-spacing:.3em;margin-right:-.3em;text-shadow:0 0 14px rgba(34,211,238,.6);animation:nm 3.5s ease-in-out infinite}
+.rt{justify-self:end;display:flex;align-items:center;gap:12px}
+.srch{display:flex;align-items:center;gap:8px;height:44px;box-sizing:border-box;padding:0 14px;border:1px solid #1d4560;border-radius:22px;background:#0a1322;color:#8da2b8}
+.srch input{width:110px;background:none;border:0;outline:0;color:#e6f1ff;font-size:12px}
+.clk{font-size:13px;color:#8da2b8;white-space:nowrap}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid #1d4560;background:#0a1322;color:#e6f1ff;display:flex;align-items:center;justify-content:center;position:relative}
+.ib .n{position:absolute;top:9px;right:10px;width:7px;height:7px;border-radius:50%;background:#ffb454}
+.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.main{display:grid;grid-template-columns:260px 1fr 300px;gap:18px;flex:1}
+.col{display:flex;flex-direction:column;gap:18px;min-width:0}
+.p{position:relative;background:rgba(10,19,34,.85);border:1px solid #17304a;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.p:before,.p:after{content:"";position:absolute;width:12px;height:12px;border:2px solid var(--c);pointer-events:none}
+.p:before{top:-1px;left:-1px;border-right:0;border-bottom:0;border-top-left-radius:12px}
+.p:after{bottom:-1px;right:-1px;border-left:0;border-top:0;border-bottom-right-radius:12px}
+.h{font-size:11px;letter-spacing:.2em;color:#8da2b8;display:flex;justify-content:space-between;gap:8px}
+.r{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;line-height:1.4}
+.m{color:#8da2b8}.a{color:#22d3ee}
+.nv{width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-radius:8px;border:1px solid transparent;background:none;color:#e6f1ff;font-size:12px;text-align:left}
+.nv.on{border-color:#1d4560;background:#0b2a38;color:#22d3ee}
+.b{background:#14263c;border-radius:10px;padding:1px 7px;font-size:10px;color:#e6f1ff}
+.rings{display:flex;justify-content:space-around;gap:6px}
+.dn{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#8da2b8}
+.dg{animation:dr 1.6s ease-out 3.6s backwards;transition:stroke-dashoffset .8s}
+.f{display:flex;flex-direction:column;gap:5px;padding-bottom:10px;border-bottom:1px solid #17304a}
+.f:last-child{border:0;padding:0}
+.t{font-size:10px;padding:2px 6px;border-radius:4px;border:1px solid currentColor;letter-spacing:.08em;flex:none}
+.t1{color:#22d3ee}.t2{color:#ffb454}.t3{color:#4ade80}
+.q{width:100%;min-height:44px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:8px;border:1px solid #1d4560;background:#07121f;color:#e6f1ff;font-size:12px;text-align:left}
+.cc{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;min-width:0}
+.orb{width:100%;max-width:340px;height:auto}
+.orb stop{stop-color:var(--c)}
+.orb circle[stroke],.orb ellipse[stroke]{stroke:var(--c)}
+.orb rect{fill:var(--c)}
+.glow{animation:breathe var(--glow) ease-in-out infinite}
+.r1,.r2,.r3,.r4{transform-box:fill-box;transform-origin:center}
+.r3{animation:spin calc(var(--spin)*1.7) linear infinite}
+.r4{animation:spin calc(var(--spin2)*.7) linear infinite reverse}
+.r1{animation:spin var(--spin) linear infinite}
+.r2{animation:spin var(--spin2) linear infinite reverse}
+.bars rect{transform-box:fill-box;transform-origin:center;transform:scaleY(.7);animation:bar var(--bar) ease-in-out infinite}
+.bars rect:nth-child(2n){animation-delay:calc(var(--d)*-1)}
+.bars rect:nth-child(3n){animation-delay:calc(var(--d)*-2)}
+.bars rect:nth-child(5n){animation-delay:calc(var(--d)*-3)}
+.rip{display:none;transform-box:fill-box;transform-origin:center;animation:ripple var(--rip) ease-out infinite}
+.root:has(#s-listen:checked) .rip,.root:has(#s-speak:checked) .rip{display:inline}
+.root:has(#s-err:checked) .orb{animation:flick .6s steps(1) infinite}
+.root:has(#s-err:checked) .r1,.root:has(#s-err:checked) .r2,.root:has(#s-err:checked) .r3,.root:has(#s-err:checked) .r4{animation-play-state:paused}
+.k{display:none}
+.root:has(#s-idle:checked) .k-idle,.root:has(#s-listen:checked) .k-listen,.root:has(#s-think:checked) .k-think,.root:has(#s-speak:checked) .k-speak,.root:has(#s-err:checked) .k-err{display:inline}
+.lab{font-size:12px;letter-spacing:.3em;color:var(--c)}
+.cap{font-family:'Space Grotesk',sans-serif;font-size:20px;line-height:1.4;max-width:520px;min-height:56px}
+.sr{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.grp{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.chip{min-height:44px;padding:0 16px;box-sizing:border-box;display:inline-flex;align-items:center;border-radius:22px;border:1px solid #1d4560;background:#0a1322;color:#e6f1ff;font-size:12px;letter-spacing:.1em;cursor:pointer}
+.chip.e{border-color:#5a2a33;color:#ff8a95}
+input:checked+.chip{border-color:var(--c);background:#0b2a38;color:var(--c)}
+input:checked+.chip.e{background:#2a1117}
+input:focus-visible+.chip{outline:2px solid #e6f1ff;outline-offset:2px}
+.cv{width:100%;max-width:520px;text-align:left}
+.ld{display:none;align-items:center;gap:10px;min-height:30px;font-size:12px;letter-spacing:.1em;color:#22d3ee}
+.root:has(#s-think:checked) .ld{display:flex}
+.root:has(#s-think:checked) .rp{display:none}
+.d{width:4px;height:4px;border-radius:50%;background:#22d3ee;animation:dd 1.2s ease-in-out infinite}
+.pr,.sp,.sp2{transform-origin:100px 100px}
+.pr{animation:pring 3.6s ease-out infinite}
+.sp{animation:spin 6s linear infinite}
+.sp2{animation:spin 20s linear infinite}
+.in{display:flex;gap:8px}
+.in input{flex:1;min-width:0;height:44px;box-sizing:border-box;padding:0 18px;border-radius:22px;border:1px solid #1d4560;background:#07121f;color:#e6f1ff;font-size:13px}
+.sd{height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--c);background:transparent;color:var(--c);font-size:12px;letter-spacing:.12em}
+.rowb{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.dd2{width:7px;height:7px;border-radius:50%;background:#5b6f85;flex:none;display:inline-block;margin-right:8px}
+.dd2.on{background:#22d3ee;animation:breathe 2s ease-in-out infinite}
+.tl{display:flex;gap:10px;font-size:12px;line-height:1.4}
+.tl time{color:#8da2b8;width:64px;flex:none}
+.mm .nd{animation:drift 5s ease-in-out infinite alternate}
+.bot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.sc{display:flex;gap:10px;flex-wrap:wrap}
+.sc div{display:flex;align-items:center;gap:8px;border:1px solid #17304a;background:rgba(10,19,34,.85);border-radius:10px;padding:8px 12px;font-size:11px;color:#8da2b8;line-height:1.3}
+.sc b{display:block;color:#e6f1ff;font-weight:600}
+.vp{display:flex;align-items:center;gap:14px;padding:8px 24px 8px 8px;border:1px solid var(--c);border-radius:40px;background:#07121f;box-shadow:0 0 24px rgba(34,211,238,.25);box-shadow:0 0 24px color-mix(in srgb,var(--c) 25%,transparent)}
+.mic{width:56px;height:56px;border-radius:50%;border:0;background:var(--c);color:#031018;display:flex;align-items:center;justify-content:center;flex:none}
+.vw{display:flex;align-items:center;gap:3px;height:30px}
+.vw i{width:3px;height:28px;border-radius:2px;background:var(--c);transform:scaleY(.7);animation:bar var(--bar) ease-in-out infinite}
+.vw i:nth-child(2n){animation-delay:calc(var(--d)*-1)}.vw i:nth-child(3n){animation-delay:calc(var(--d)*-2)}.vw i:nth-child(5n){animation-delay:calc(var(--d)*-3)}
+.eb{justify-self:end;min-height:44px;padding:0 18px;display:flex;align-items:center;gap:8px;border-radius:22px;border:1px solid #1d4560;background:#0a1322;color:#e6f1ff;font-size:12px}
+.root:has(#mo:not(:checked)) *{animation:none !important}
+.root:has(#mo:not(:checked)) .scan,.root:has(#mo:not(:checked)) .rip{display:none !important}
+#boot{position:fixed;inset:0;z-index:50;background:#050810;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;animation:bootout .6s ease 3.4s forwards}
+.bn{display:flex;justify-content:center;white-space:pre;font-weight:700;font-size:clamp(30px,10vw,56px);letter-spacing:.06em;color:#22d3ee;text-shadow:0 0 22px rgba(34,211,238,.8)}
+.cur{animation:blink 1s steps(1) infinite}
+.bl{width:220px;max-width:70vw;height:2px;background:#22d3ee;box-shadow:0 0 10px #22d3ee;transform-origin:left;animation:grow 1.8s ease .4s backwards}
+.bt{font-size:13px;letter-spacing:.25em;color:#22d3ee;min-height:20px;text-align:center}
+.hx{stroke-dasharray:420;stroke-dashoffset:0;animation:draw 2.4s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes bar{0%,100%{transform:scaleY(var(--lo))}50%{transform:scaleY(var(--hi))}}
+@keyframes ripple{from{transform:scale(1);opacity:.5}to{transform:scale(1.9);opacity:0}}
+@keyframes pring{from{transform:scale(1);opacity:.6}to{transform:scale(2.6);opacity:0}}
+@keyframes flick{0%,100%{opacity:1}30%{opacity:.35}55%{opacity:.85}70%{opacity:.4}}
+@keyframes nm{0%,100%{text-shadow:0 0 8px rgba(34,211,238,.4)}50%{text-shadow:0 0 20px rgba(34,211,238,.9)}}
+@keyframes blink{50%{opacity:0}}
+@keyframes gmove{to{background-position:48px 48px,48px 48px}}
+@keyframes scan{from{transform:translateY(-140px)}to{transform:translateY(100vh)}}
+@keyframes rise{0%{transform:translateY(0);opacity:0}10%,85%{opacity:.6}100%{transform:translateY(-110vh);opacity:0}}
+@keyframes dd{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes dr{from{stroke-dashoffset:163.4}}
+@keyframes drift{to{transform:translate(5px,-4px)}}
+@keyframes bootout{to{opacity:0;visibility:hidden}}
+@keyframes draw{0%{stroke-dashoffset:420}60%,100%{stroke-dashoffset:0}}
+@keyframes grow{from{transform:scaleX(0)}}
+body.fx{overflow:hidden}
+.fx .root{position:absolute;left:50%;top:50%;width:1280px;height:800px;min-height:0;padding:14px 20px;gap:12px;transform:translate(-50%,-50%) scale(var(--s,1))}
+.fx .top{min-height:44px;flex:none}
+.fx .pill{padding:8px 14px}
+.fx .srch,.fx .ib{height:36px}.fx .ib{width:36px}
+.fx .main{grid-template-columns:250px 1fr 290px;gap:12px;min-height:0}
+.fx .col{gap:12px;min-height:0}
+.fx .col>.p:last-child{flex:1;min-height:0;overflow:hidden}
+.fx .p{padding:10px;gap:7px}
+.fx .nvp{gap:2px}.fx .nv{min-height:30px}
+.fx .dn svg{width:54px;height:54px}
+.fx .f{padding-bottom:6px}.fx .f>.m{display:none}
+.fx .f .r>span:first-child,.fx .tl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fx .qp{display:grid;grid-template-columns:1fr 1fr}.fx .qp .h{grid-column:1/-1}
+.fx .q{min-height:34px;padding:0 8px;gap:6px;font-size:11px;white-space:nowrap}
+.fx .mm{display:grid;grid-template-columns:repeat(3,1fr);gap:7px 8px}.fx .mm .h,.fx .mm svg{grid-column:1/-1}.fx .mm svg{height:64px}.fx .mm .r{flex-direction:column;align-items:flex-start;gap:0}
+.fx .orb{width:270px}
+.fx .cc{gap:8px;min-height:0;justify-content:center}
+.fx .cap{font-size:17px;min-height:48px}
+.fx .chip{min-height:34px;padding:0 10px;font-size:11px;letter-spacing:.06em}
+.hs{background:#07121f;color:#e6f1ff;border:1px solid #1d4560;border-radius:6px;font:inherit;font-size:10px;max-width:125px;height:22px}
+.fx .qp{align-content:start}
+.fx .in input,.fx .sd{height:36px}
+.fx .bot{flex:none;min-height:60px}
+.fx .mic{width:44px;height:44px}.fx .vp{padding:6px 22px 6px 6px}
+.fx .eb{min-height:36px}.fx .sc div{padding:6px 8px;gap:6px}
+.fx .root{width:1120px;height:680px;padding:12px 18px}
+.fx .main{grid-template-columns:minmax(230px,16%) 1fr minmax(260px,19%)}
+.fx .orb{width:210px}
+.fx .r,.fx .tl{font-size:13px}.fx .q{font-size:12px}
+.fx .nv{font-size:14px;min-height:32px}
+.fx .tl span{white-space:normal;overflow:visible}
+.fx .srch input{width:60px}
+.orow{display:grid;grid-template-columns:1fr;gap:12px;width:100%;justify-items:center}
+.orow>svg{order:-1}
+.sl,.sr2{width:100%;display:flex;justify-content:center}
+.sl>.p,.sr2>.p{width:100%;max-width:300px}
+.fx .orow{grid-template-columns:1fr auto 1fr;align-items:center;gap:20px}
+.fx .orow>svg{order:0;grid-column:2;grid-row:1}
+.fx .sl{grid-column:1;grid-row:1;justify-content:flex-end}
+.fx .sr2{grid-column:3;grid-row:1;justify-content:flex-start}
+.fx .orb{width:270px}
+.fx .cap{font-size:18px;min-height:28px;max-width:900px}
+.fx .cv{max-width:860px}
+.fx .cv .r br{display:none}
+.fx .cv .r>span:last-child{margin-left:10px}
+.pt{display:none}
+.cr{position:absolute;top:0;width:1ch;font-style:normal;font-size:13px;line-height:1.35;word-break:break-all;color:#22d3ee;color:var(--c);opacity:.22;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);animation:fall var(--t) linear var(--dl) infinite}
+@keyframes fall{from{transform:translateY(-110%)}to{transform:translateY(105vh)}}
+.root:has(#mo:not(:checked)) .cr{display:none}
+
+@media (max-width:999px){.srch{display:none}.main{grid-template-columns:1fr}.cc{order:-1}.bot{grid-template-columns:1fr}.vp,.eb{justify-self:center}}
+@media (max-width:700px){.root{padding:16px}.top{grid-template-columns:1fr auto}.pill,.clk{display:none}.nm{font-size:20px}}
+
+#dr{position:fixed;top:0;right:0;bottom:0;width:min(380px,100%);z-index:40;display:none;overflow:auto;border-radius:0;background:#07101c;--c:#22d3ee}
+#dr.on{display:flex}
+#dr .q,#dr .f{flex:none}
+</style>
+</head>
+<body>
+<div id="boot" role="status" aria-label="Starting Cypher"><svg width="120" height="120" viewBox="0 0 200 200" fill="none" aria-hidden="true"><polygon class="hx" points="100,30 160.6,65 160.6,135 100,170 39.4,135 39.4,65" stroke="#22d3ee" stroke-width="4" stroke-linejoin="round"/><path d="M118.4 81.6A26 26 0 1 0 118.4 118.4" stroke="#e6f1ff" stroke-width="8" stroke-linecap="round"/></svg><div class="bn" aria-hidden="true">&gt;&nbsp;<span id="bnt">CYPHER</span><span class="cur">_</span></div><div class="bl"></div><div class="bt" id="bt" aria-hidden="true">INITIALIZING CYPHER</div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 10h16M9 3v4M15 3v4"/><rect x="4" y="5" width="16" height="15" rx="2"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 20h.01"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9h6M9 13h6"/></symbol>
+</defs></svg>
+<div class="root">
+<div class="bg" aria-hidden="true"><div class="gl"></div><div class="scan"></div><i class="cr" style="left:3%;--t:18s;--dl:-4s">7F3A09C1E8B25D64A1F0937CE2B85D6F</i><i class="cr" style="left:10%;--t:24s;--dl:-15s">B2E94071D3A8F65C09E17B4A2D83F0C5</i><i class="cr" style="left:17%;--t:15s;--dl:-8s">4C91E7A03B5D82F6190AC3E74B58D2F1</i><i class="cr" style="left:24%;--t:21s;--dl:-2s">A8305F1C94E7B2D60F3A185CE9D4B7A2</i><i class="cr" style="left:31%;--t:26s;--dl:-19s">0D6B83E1F49A27C5B0E8D31A74F96C25</i><i class="cr" style="left:38%;--t:17s;--dl:-11s">E5129C7A04D8B3F61A5E92C0D7B4F836</i><i class="cr" style="left:45%;--t:23s;--dl:-6s">93F0B5A2E7C14D86A0F39B1E5C72D48A</i><i class="cr" style="left:52%;--t:19s;--dl:-13s">1AC84E70B92F5D36E1A0C783B4D95F2E</i><i class="cr" style="left:59%;--t:25s;--dl:-1s">D74B09F3A6E15C82B7D0E94A31F8C65A</i><i class="cr" style="left:66%;--t:16s;--dl:-9s">5E83A1C0D9B72F46E8A5130C7D94B2F6</i><i class="cr" style="left:73%;--t:22s;--dl:-17s">C09F26B8E4A71D53F0C2985AB3E7D146</i><i class="cr" style="left:80%;--t:20s;--dl:-5s">2B7D5E91A0C84F36D2B7E15A93C0F8D4</i><i class="cr" style="left:87%;--t:27s;--dl:-21s">F61A38D0C57E94B2A1F68D30E5C9B742</i><i class="cr" style="left:94%;--t:18s;--dl:-10s">8A4E02D7B91F5C63E8A40D27B1F9C536</i><i class="pt" style="left:6%;--t:16s;--dl:-2s"></i><i class="pt" style="left:15%;--t:21s;--dl:-9s;width:2px;height:2px"></i><i class="pt" style="left:27%;--t:18s;--dl:-5s;width:4px;height:4px"></i><i class="pt" style="left:38%;--t:23s;--dl:-14s"></i><i class="pt" style="left:47%;--t:15s;--dl:-7s;width:2px;height:2px"></i><i class="pt" style="left:58%;--t:20s;--dl:-1s"></i><i class="pt" style="left:66%;--t:17s;--dl:-11s;width:4px;height:4px"></i><i class="pt" style="left:77%;--t:22s;--dl:-6s;width:2px;height:2px"></i><i class="pt" style="left:86%;--t:19s;--dl:-13s"></i><i class="pt" style="left:94%;--t:16s;--dl:-4s;width:4px;height:4px"></i></div>
+
+<header class="top">
+<div class="pill"><span class="dt"></span>SYSTEM STATUS · <span class="k k-idle">OPTIMAL</span><span class="k k-listen">LISTENING</span><span class="k k-think">THINKING</span><span class="k k-speak">SPEAKING</span><span class="k k-err">ERROR</span></div>
+<div class="nm" id="nm">CYPHER</div>
+<div class="rt">
+<label class="srch"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input aria-label="Search" placeholder="Search"></label>
+<span class="clk" id="clk">Fri, 18 Dec · 9:48 PM</span>
+<button class="ib" aria-label="Notifications"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><span class="n"></span></button>
+<button class="ib" aria-label="Operator profile"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg></button>
+</div>
+</header>
+
+<div class="main">
+<div class="col">
+<nav class="p nvp" aria-label="Main menu">
+<button class="nv on">Command Center</button><button class="nv">Tasks<span class="b">3</span></button><button class="nv">Memory</button><button class="nv">Conversations<span class="b">12</span></button><button class="nv">Tools &amp; Skills<span class="b">18</span></button><button class="nv">Workflows</button>
+</nav>
+<div class="p"><div class="h"><span>YOUR DEVICE</span><span class="a">LIVE</span></div>
+<div class="rings">
+<div class="dn"><svg width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-label="CPU 15%"><circle cx="32" cy="32" r="26" stroke="#14263c" stroke-width="7"/><circle class="dg" cx="32" cy="32" r="26" stroke="#22d3ee" stroke-width="7" stroke-linecap="round" stroke-dasharray="163.4" stroke-dashoffset="138.9" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" fill="#e6f1ff" font-size="12" font-family="JetBrains Mono">15%</text></svg>CPU</div>
+<div class="dn"><svg width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-label="RAM 54%"><circle cx="32" cy="32" r="26" stroke="#14263c" stroke-width="7"/><circle class="dg" cx="32" cy="32" r="26" stroke="#22d3ee" stroke-width="7" stroke-linecap="round" stroke-dasharray="163.4" stroke-dashoffset="75.2" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" fill="#e6f1ff" font-size="12" font-family="JetBrains Mono">54%</text></svg>RAM</div>
+<div class="dn"><svg width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-label="Disk 40%"><circle cx="32" cy="32" r="26" stroke="#14263c" stroke-width="7"/><circle class="dg" cx="32" cy="32" r="26" stroke="#22d3ee" stroke-width="7" stroke-linecap="round" stroke-dasharray="163.4" stroke-dashoffset="98" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" fill="#e6f1ff" font-size="12" font-family="JetBrains Mono">40%</text></svg>DISK</div>
+</div></div>
+</div>
+
+<div class="cc">
+<div class="orow"><div class="sl"></div><div class="sr2"></div><svg class="orb" viewBox="0 0 400 400" role="img" aria-label="Cypher orb" fill="none">
+<defs><radialGradient id="g"><stop offset="0" stop-color="#22d3ee" stop-opacity=".4"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient></defs>
+<circle class="glow" cx="200" cy="200" r="195" fill="url(#g)"/>
+<g class="r1"><ellipse cx="200" cy="200" rx="192" ry="58" stroke="#22d3ee" stroke-opacity=".35" stroke-width="1.5" transform="rotate(-25 200 200)"/></g>
+<g class="r2"><ellipse cx="200" cy="200" rx="192" ry="58" stroke="#22d3ee" stroke-opacity=".25" stroke-width="1.5" transform="rotate(35 200 200)"/></g>
+
+
+
+
+<circle cx="200" cy="200" r="172" stroke="#22d3ee" stroke-opacity=".3" stroke-width="1"/>
+<g class="r1"><circle cx="200" cy="200" r="150" stroke="#22d3ee" stroke-width="3" stroke-dasharray="2 10"/><circle cx="200" cy="200" r="134" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" stroke-dasharray="120 60 40 80"/></g>
+<g class="r2"><circle cx="200" cy="200" r="116" stroke="#67e8f9" stroke-opacity=".7" stroke-width="2" stroke-dasharray="6 14"/></g>
+<circle class="rip" cx="200" cy="200" r="88" stroke="#22d3ee" stroke-width="2"/><circle class="rip" style="animation-delay:calc(var(--rip) / -2)" cx="200" cy="200" r="88" stroke="#22d3ee" stroke-width="2"/>
+<circle cx="200" cy="200" r="88" fill="#07121f" stroke="#22d3ee" stroke-width="2"/>
+<g class="bars" fill="#22d3ee"><rect x="148" y="192" width="5" height="16" rx="2.5"/><rect x="159" y="185" width="5" height="30" rx="2.5"/><rect x="170" y="174" width="5" height="52" rx="2.5"/><rect x="181" y="181" width="5" height="38" rx="2.5"/><rect x="192" y="167" width="5" height="66" rx="2.5"/><rect x="203" y="178" width="5" height="44" rx="2.5"/><rect x="214" y="170" width="5" height="60" rx="2.5"/><rect x="225" y="183" width="5" height="34" rx="2.5"/><rect x="236" y="176" width="5" height="48" rx="2.5"/><rect x="247" y="188" width="5" height="24" rx="2.5"/></g>
+</svg>
+</div><div class="lab"><span class="k k-idle">IDLE</span><span class="k k-listen">LISTENING</span><span class="k k-think">THINKING</span><span class="k k-speak">SPEAKING</span><span class="k k-err">ERROR</span></div>
+<div class="cap"><span class="k k-idle" id="ci">Tap anywhere once to enable “Hey Cypher”.</span><span class="k k-listen" id="cl">“Cypher, summarize my unread emails and set a timer for <span class="a">ten minutes</span>.”</span><span class="k k-think">Thinking about that…</span><span class="k k-speak" id="cs">You have 3 unread. Two are from work. Timer set for 10:00.</span><span class="k k-err" id="ce">Connection lost. Retrying…</span></div>
+<div class="grp" role="group" aria-label="Orb states">
+<input class="sr" type="radio" name="st" id="s-idle"><label class="chip" for="s-idle">IDLE</label><input class="sr" type="radio" name="st" id="s-listen" checked><label class="chip" for="s-listen">LISTENING</label><input class="sr" type="radio" name="st" id="s-think"><label class="chip" for="s-think">THINKING</label><input class="sr" type="radio" name="st" id="s-speak"><label class="chip" for="s-speak">SPEAKING</label><input class="sr" type="radio" name="st" id="s-err"><label class="chip e" for="s-err">ERROR</label><input class="sr" type="checkbox" id="mo" checked><label class="chip" for="mo">MOTION</label><input class="sr" type="checkbox" id="vo" checked><label class="chip" for="vo">VOICE</label><input class="sr" type="checkbox" id="hf"><label class="chip" for="hf">WAKE</label>
+</div>
+<div class="p cv"><div class="h"><span>CONVERSATION</span><span style="display:flex;gap:6px"><select id="vs" class="hs" aria-label="Cypher voice"></select><select id="vt" class="hs" aria-label="Voice style"><option value="deep">Deep</option><option value="calm">Calm</option><option value="bright">Bright</option><option value="robot">Robotic</option></select></span></div>
+<div class="r m" style="display:block">YOU<br><span id="cu" style="color:#e6f1ff">Summarize my unread emails and set a 10 minute timer.</span></div>
+<div class="ld" role="status"><svg width="30" height="30" viewBox="0 0 200 200" fill="none" aria-hidden="true"><circle class="pr" cx="100" cy="100" r="30" stroke="#22d3ee" stroke-width="6"/><circle class="pr" style="animation-delay:-1.2s" cx="100" cy="100" r="30" stroke="#22d3ee" stroke-width="6"/><circle class="pr" style="animation-delay:-2.4s" cx="100" cy="100" r="30" stroke="#22d3ee" stroke-width="6"/><circle class="sp2" cx="100" cy="100" r="50" stroke="#22d3ee" stroke-opacity=".7" stroke-width="8" stroke-dasharray="8 22"/><circle cx="100" cy="100" r="22" fill="#22d3ee"/></svg><span>CYPHER IS THINKING</span><i class="d"></i><i class="d" style="animation-delay:.2s"></i><i class="d" style="animation-delay:.4s"></i></div>
+<div class="rp r a" style="display:block"><span style="display:inline-flex;align-items:center;gap:8px"><svg width="22" height="22" viewBox="0 0 200 200" fill="none" aria-hidden="true"><circle cx="100" cy="100" r="70" stroke="#22d3ee" stroke-width="18" stroke-linecap="round" stroke-dasharray="330 110" transform="rotate(45 100 100)"/><g class="sp"><circle cx="170" cy="100" r="16" fill="#22d3ee"/></g></svg>CYPHER</span><br><span id="cr" style="color:#e6f1ff">You have 3 unread. Two are from work. Timer set for 10:00.</span></div>
+<div class="in"><input id="msg" aria-label="Message Cypher" placeholder="Type a command"><button class="sd" id="send">SEND</button></div>
+</div>
+</div>
+
+<div class="col">
+<div class="p"><div class="h"><span>LIVE INTELLIGENCE FEED</span><span class="a">LIVE</span></div>
+<div class="f"><div class="r"><span>Design review with the product team</span><span class="t t1">INFO</span></div><span class="m" style="font-size:11px">Meeting</span></div>
+<div class="f"><div class="r"><span>2 tasks are overdue</span><span class="t t2">WARN</span></div><span class="m" style="font-size:11px">Polish the panel spacing</span></div>
+<div class="f"><div class="r"><span>3 pull requests await your review</span><span class="t t3">TIP</span></div><span class="m" style="font-size:11px">GitHub</span></div>
+<div class="f"><div class="r"><span id="fb">Battery …</span><span class="t t1">LIVE</span></div><span class="m" style="font-size:11px">Live from your device</span></div>
+</div>
+<div class="p qp"><div class="h"><span>QUICK COMMANDS</span></div>
+<button class="q"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>New Task</button>
+<button class="q"><svg class="i" aria-hidden="true"><use href="#i-cal"/></svg>Calendar</button>
+<button class="q" id="qv"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Voice Chat</button>
+<button class="q"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Workflow</button>
+</div>
+</div>
+</div>
+
+<div class="rowb">
+<div class="p"><div class="h"><span>ACTIVE AGENTS</span></div>
+<div class="r"><span>Coding Agent</span><span class="m"><i class="dd2 on"></i>Active</span></div>
+<div class="r"><span>Research Agent</span><span class="m"><i class="dd2 on"></i>Active</span></div>
+<div class="r"><span>Browser Agent</span><span class="m"><i class="dd2"></i>Standby</span></div>
+<div class="r"><span>Memory Agent</span><span class="m"><i class="dd2"></i>Standby</span></div>
+</div>
+<div class="p"><div class="h"><span>MISSION TIMELINE</span><span>Today</span></div>
+<div class="tl"><time>9:30 AM</time><span>Daily Standup <span class="a">· Done</span></span></div>
+<div class="tl"><time>12:00 PM</time><span>Finalize HUD panel spacing <span class="a">· In 42 min</span></span></div>
+<div class="tl"><time>2:00 PM</time><span>Deep-work block: voice pipeline <span class="a">· In 2h 42m</span></span></div>
+<div class="tl"><time>4:30 PM</time><span>Design review <span class="a">· In 5h 12m</span></span></div>
+</div>
+<div class="p mm"><div class="h"><span>MEMORY INSIGHTS</span></div>
+<svg viewBox="0 0 220 100" width="100%" height="90" fill="none" role="img" aria-label="Memory map of connected nodes"><polyline points="12,78 52,48 92,68 132,28 172,52 208,22" stroke="#22d3ee" stroke-opacity=".4" stroke-width="1.5"/><polyline points="52,48 70,14 132,28" stroke="#22d3ee" stroke-opacity=".4" stroke-width="1.5"/><g class="nd" fill="#22d3ee"><circle cx="12" cy="78" r="3"/><circle cx="92" cy="68" r="3"/><circle cx="172" cy="52" r="3"/></g><g class="nd" style="animation-delay:-2s" fill="#22d3ee"><circle cx="52" cy="48" r="4"/><circle cx="132" cy="28" r="3"/><circle cx="208" cy="22" r="3"/><circle cx="70" cy="14" r="2.5"/></g></svg>
+<div class="r"><span class="m">Memories</span><span>3,380</span></div><div class="r"><span class="m">Session turns</span><span>22</span></div><div class="r"><span class="m">Tool calls</span><span>14</span></div>
+</div>
+<div class="p"><div class="h"><span>LLM STATUS</span><span class="a">2 Connected</span></div>
+<div class="r"><span>Claude</span><span class="a">Connected</span></div>
+<div class="r"><span>Groq</span><span class="a">Connected</span></div>
+<div class="r"><span>Ollama</span><span class="m">No models</span></div>
+<div class="r"><span>OpenAI</span><span class="m">Not linked</span></div>
+</div>
+</div>
+
+<footer class="bot">
+<div class="sc"><div><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span>Location<b id="lcb">Gandhinagar, Gujarat</b></span></div><div><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span>Weather<b id="wxb">Loading…</b></span></div><div><svg class="i" aria-hidden="true"><use href="#i-wifi"/></svg><span><i id="nl" style="font-style:normal">Network</i><b id="nt">Excellent</b></span></div></div>
+<div class="vp"><button class="mic" id="mic" aria-label="Talk to Cypher"><svg class="i" style="width:24px;height:24px" aria-hidden="true"><use href="#i-mic"/></svg></button><div><div style="font-size:12px;letter-spacing:.2em;font-weight:700;color:var(--c)">TALK TO CYPHER</div><div class="m" style="font-size:12px"><span class="k k-idle">Standing by…</span><span class="k k-listen">I am listening…</span><span class="k k-think">Thinking…</span><span class="k k-speak">Speaking…</span><span class="k k-err">Offline</span></div></div><div class="vw" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<button class="eb" id="brief"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg>Executive Briefing</button>
+</footer>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)},t,G='01<>/#$%&*+=?';
+function st(i){$(i).checked=true}
+function run(){clearTimeout(t);st('s-think');t=setTimeout(function(){st('s-speak');t=setTimeout(function(){st('s-idle')},3500)},2000)}
+function listen(){clearTimeout(t);st('s-listen')}
+$('send').onclick=sendTxt;$('mic').onclick=mic;$('qv').onclick=mic;
+$('brief').onclick=function(){ask('Give me my executive briefing for today.','Context: schedule today is 9:30 AM Daily Standup (done), 12:00 PM Finalize HUD panel spacing, 2:00 PM deep-work block on the voice pipeline, 4:30 PM Design review. There are 2 overdue tasks, 3 pull requests awaiting review and 3 unread emails.')};
+$('msg').addEventListener('keydown',function(e){if(e.key==='Enter')sendTxt()});
+function rnd(){return G.charAt(Math.floor(Math.random()*G.length))}
+function scr(w,set,fpl,ms){var f=0;(function s(){var o=[];for(var i=0;i<w.length;i++)o.push(w.charAt(i)===' '||i<f/fpl?w.charAt(i):rnd());set(o);f++;if(f>w.length*fpl){set(w.split(''));return}setTimeout(s,ms)})()}
+if($('mo').checked){scr('INITIALIZING CYPHER',function(o){$('bt').textContent=o.join('')},2,45);scr('CYPHER',function(o){$('bnt').textContent=o.join('')},4,70)}
+setTimeout(function(){$('boot').style.display='none'},4200);
+function tick(){var d=new Date(),h=d.getHours(),m=d.getMinutes(),D=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];$('clk').textContent=D[d.getDay()]+', '+d.getDate()+' '+M[d.getMonth()]+' · '+(h%12||12)+':'+(m<10?'0':'')+m+' '+(h<12?'AM':'PM')}
+tick();setInterval(tick,10000);
+var cl=document.querySelectorAll('.col'),pn=document.querySelectorAll('.rowb>.p');
+pn[0].remove();pn[1].remove();pn[2].remove();cl[0].appendChild(pn[3]);
+document.querySelector('.rowb').remove();
+var rt=document.querySelector('.root');
+function fit(){var w=innerWidth,h=innerHeight,f=w>=1000;document.body.classList.toggle('fx',f);if(f){var s=Math.min(w/1120,h/680);rt.style.setProperty('--s',s);rt.style.width=w/s+'px';rt.style.height=h/s+'px'}else{rt.style.width=rt.style.height=''}}
+fit();addEventListener('resize',fit);
+var dic=null,smp=null,hist=[],buf='',tm,cur,lst=false,wake=false,awake=false,aw,busy=false,hf=$('hf'),armed=false;
+if(window.claude&&claude.use){
+claude.use('dictation').then(function(d){if(!d)return;dic=d;
+d.onPartial(function(x){if(wake&&!awake){if(!busy&&x.text.trim())$('ci').textContent='Hearing: “'+x.text.trim()+'”';return}lv((wake?'':buf+' ')+x.text)});
+d.onFinal(function(x){
+if(busy)return;
+if(wake){var t=x.text.trim(),m=wk(t);
+if(awake){clearTimeout(aw);awake=false;ask(m?m:t);return}
+if(m===null){$('ci').textContent='Heard “'+t+'”. Say “Hey Cypher” first.';return}
+if(m){ask(m)}else{awake=true;st('s-listen');lv('');$('cl').textContent='Yes? I’m listening…';clearTimeout(aw);aw=setTimeout(function(){awake=false;st('s-idle')},8000)}
+return}
+buf=(buf+' '+x.text).trim();lv(buf);clearTimeout(tm);tm=setTimeout(function(){d.stop()},1600)});
+d.onState(function(s){
+if(s.state==='listening'){lst=true;if(!wake)st('s-listen');return}
+if(!lst)return;lst=false;clearTimeout(tm);
+if(wake){if(hf.checked){dic.start().catch(function(){hf.checked=false;wake=false;info('Hands-free stopped. Tap WAKE to turn it on again.')})}else{st('s-idle')}return}
+if(buf.trim())ask(buf);else st('s-idle')})}).catch(function(){});
+claude.use('sample').then(function(s){smp=s;place()}).catch(function(){});
+}
+function wk(t){var m=t.match(/(?:\b(?:hey|hi|hay|ok|okay)[\s,]+(?:cypher|cipher|sypher|sifer|cifer|psypher|sipher|siper|cyfer|saifer|cyphor)|^\W*(?:cypher|cipher|sypher|sifer|cifer|psypher|sipher|siper|cyfer|saifer|cyphor))\b[\s,.:!?]*(.*)$/i);return m?m[1].trim():null}
+function place(){
+if(!smp)return;
+var go=function(pos){
+var where='Gandhinagar, Gujarat, India';
+Promise.resolve(smp.limits?smp.limits():{}).catch(function(){return{}}).then(function(l){
+return smp.json('Today is '+new Date().toLocaleString()+'. For '+where+', give the nearest city, its state or region, and the current weather. Reply with only JSON: {"city":"","state":"","temp_c":0,"condition":""}. condition is one or two words such as Clear or Overcast.',{cache:false,webSearch:!!(l&&l.webSearch)})
+}).then(function(r){if(r&&r.temp_c!==undefined)$('wxb').textContent=Math.round(r.temp_c)+'°C '+(r.condition||'')}).catch(function(){})};
+go(null)}
+
+setTimeout(function(){var w=$('wxb');if(w&&w.textContent==='Loading…')w.textContent='n/a'},12000);
+function info(m){$('ci').textContent=m;st('s-idle')}
+document.addEventListener('click',function(e){
+if(!dic||(wake&&lst))return;
+if(e.target.closest&&e.target.closest('button,input,label,a'))return;
+if(!wake&&!armed){armed=true;hf.click()}else if(wake&&!lst){dic.start().catch(function(){})}});
+hf.addEventListener('click',function(){
+if(hf.checked){
+if(!dic){hf.checked=false;err('Voice input isn’t available in this view. Try Chrome or Edge.');return}
+armed=true;wake=true;awake=false;busy=false;$('ci').textContent='Say “Hey Cypher”, then your command.';st('s-idle');
+if(lst)return;
+dic.start().catch(function(e){hf.checked=false;wake=false;err(e&&e.code==='not_granted'?'Microphone permission was denied.':'Couldn’t start the microphone.')})
+}else{wake=false;awake=false;clearTimeout(aw);if(dic&&lst)dic.stop();st('s-idle')}});
+function lv(t){t=t.trim();$('cl').textContent=t?'“'+t+'”':'Listening…'}
+function err(m){$('ce').textContent=m;st('s-err');busy=false}
+function mic(){
+if(window.speechSynthesis)speechSynthesis.cancel();
+if(wake&&lst){awake=true;st('s-listen');lv('');clearTimeout(aw);aw=setTimeout(function(){awake=false;st('s-idle')},8000);return}
+if(lst&&dic){dic.stop();return}
+if(!dic){err('Voice input isn’t available in this view. Try Chrome or Edge, or type instead.');return}
+buf='';lv('');
+dic.start().catch(function(e){err(e&&e.code==='not_granted'?'Microphone permission was denied.':'Couldn’t start the microphone.')})}
+function sendTxt(){var v=$('msg').value;$('msg').value='';ask(v)}
+var dn=document.querySelectorAll('.rings .dn'),cp=document.createElement('div');cp.className='m';cp.style.cssText='font-size:10px;text-align:center;line-height:1.4';if(dn[0])dn[0].parentNode.parentNode.appendChild(cp);
+function ring(i,p,t,l){var d=dn[i];if(!d)return;p=Math.max(0,Math.min(1,p||0));d.querySelector('.dg').style.strokeDashoffset=163.4*(1-p);d.querySelector('text').textContent=t;d.lastChild.textContent=l;d.querySelector('svg').setAttribute('aria-label',l+' '+t)}
+function sys0(){var n=navigator,c=n.connection,on=n.onLine;
+var q=!on?'Offline':!c?'Online':((c.rtt&&c.rtt>400)||/^(slow-2g|2g)$/.test(c.effectiveType))?'Poor':(c.effectiveType==='3g'||c.rtt>200)?'Fair':c.rtt>100?'Good':'Excellent';
+var nt=$('nt');if(nt)nt.textContent=q;var nl=$('nl');if(nl)nl.textContent=c&&c.downlink?'Network · '+(c.downlink>=10?'10+':c.downlink)+' Mbps':'Network';
+ring(1,c&&c.downlink?c.downlink/10:(on?1:0),c&&c.downlink?c.downlink+'M':(on?'on':'off'),'NETWORK');
+var pm=performance.memory;if(pm)ring(2,pm.usedJSHeapSize/pm.jsHeapSizeLimit,Math.round(pm.usedJSHeapSize/1048576)+'M','TAB MEM');else ring(2,0,'n/a','TAB MEM');
+cp.textContent=(n.hardwareConcurrency||'?')+' cores'+(n.deviceMemory?' · ~'+n.deviceMemory+' GB RAM':'')+(c&&c.rtt?' · '+c.rtt+' ms':'');
+if(n.getBattery)n.getBattery().then(function(b){var p=Math.round(b.level*100);ring(0,b.level,p+'%',b.charging?'CHARGING':'BATTERY');var f=$('fb');if(f)f.textContent='Battery at '+p+'%'+(b.charging?' · charging':'')}).catch(function(){ring(0,0,'n/a','BATTERY')});else ring(0,0,'n/a','BATTERY')}
+
+var PR={deep:[.75,.95],calm:[.9,.88],bright:[1.15,1.05],robot:[.5,.8]};
+function utt(a){var u=new SpeechSynthesisUtterance(a),v=speechSynthesis.getVoices(),p=v.filter(function(x){return x.name===$('vs').value})[0]||v.filter(function(x){return /^en/i.test(x.lang)&&/david|daniel|mark|alex|george|guy|ryan|male/i.test(x.name)&&!/female/i.test(x.name)})[0]||v.filter(function(x){return /^en/i.test(x.lang)})[0],s=PR[$('vt').value]||PR.deep;if(p)u.voice=p;u.pitch=s[0];u.rate=s[1];return u}
+function fv(){var ss=window.speechSynthesis;if(!ss)return;var s=$('vs'),sv='';try{sv=(localStorage.getItem('cy-v')||'').split('|')[0]}catch(e){}var cu=s.value||sv;s.textContent='';var o=document.createElement('option');o.value='';o.textContent='Auto voice';s.appendChild(o);ss.getVoices().filter(function(x){return /^en/i.test(x.lang)}).forEach(function(x){var o=document.createElement('option');o.value=x.name;o.textContent=x.name+' ('+x.lang+')';s.appendChild(o)});s.value=cu;if(s.value!==cu)s.value=''}
+function tv(){var ss=window.speechSynthesis;if(!ss)return;ss.cancel();ss.speak(utt('I am Cypher. How does this sound?'));try{localStorage.setItem('cy-v',$('vs').value+'|'+$('vt').value)}catch(e){}}
+if(window.speechSynthesis){try{var q=(localStorage.getItem('cy-v')||'').split('|')[1];if(q)$('vt').value=q}catch(e){}fv();speechSynthesis.onvoiceschanged=fv;$('vs').onchange=tv;$('vt').onchange=tv}
+function local(q){var l=q.toLowerCase(),d=new Date();if(/time/.test(l))return 'It’s '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.';if(/date|day/.test(l))return 'Today is '+d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})+'.';if(/hello|hey|\bhi\b/.test(l))return 'Hello! I’m Cypher. How can I help?';return 'I heard you say: '+q+'. My AI brain isn’t connected in this view yet.'}
+function ask(q,ctx){
+q=(q||'').trim();if(!q)return;buf='';busy=true;
+if(window.speechSynthesis)speechSynthesis.cancel();
+$('cu').textContent=q;$('cl').textContent='“'+q+'”';st('s-think');
+function fin(a){a=(a||'').trim()||'Sorry, I didn’t catch that.';$('cr').textContent=a;$('cs').textContent=a;hist.push({role:'user',content:q},{role:'assistant',content:a});hist=hist.slice(-8);speak(a)}
+if(!smp){setTimeout(function(){fin(local(q))},700);return}
+var sys='You are Cypher, a calm, concise Jarvis-style voice assistant. Answer in one or two short spoken sentences. Plain text only: no markdown, lists or emojis. It is now '+new Date().toLocaleString()+'. '+(ctx||'')+' The user says: ';
+smp(hist.concat([{role:'user',content:sys+q}]),{cache:false}).then(function(r){fin(r.text)}).catch(function(e){err(e&&e.code==='not_granted'?'I need permission to think. Please allow it.':'I couldn’t reach my brain. Try again.')})}
+function speak(a){
+st('s-speak');var ss=window.speechSynthesis;
+if(!ss||!$('vo').checked){setTimeout(function(){st('s-idle');busy=false},2500+a.length*40);return}
+ss.cancel();var u=utt(a);
+cur=u;
+u.onend=u.onerror=function(){if(cur===u){st('s-idle');setTimeout(function(){busy=false},700)}};
+ss.speak(u)}
+</script>
+
+<script>
+/* ===== CYPHER BACKEND LAYER =====
+   Set C.api to your server. Expected endpoints (all JSON, all optional - missing ones fall back to demo data):
+   POST /chat      {message, context, history} -> {reply, refresh?}
+   GET  /feed      -> [{title, tag: INFO|WARN|TIP|LIVE, sub}]
+   GET  /timeline  -> [{time, title, status}]
+   GET  /agents    -> [{name, status}]
+   GET  /models    -> [{name, status}]
+   GET  /memory    -> {memories, sessions, tool_calls}
+   GET  /system    -> {cpu, ram, disk, battery?, cores?, ram_gb?}   (percentages 0-100)
+   GET  /context   -> {city, state, temp_c, condition}
+   GET  /counts    -> {tasks, conversations, tools}
+   GET  /briefing  -> {text}
+   GET  /search?q= -> [{title, sub, badge?}]
+   GET  /list/<tasks|memory|conversations|tools|workflows|calendar> -> [{id?, title, sub, badge?}]
+   POST /command   {command: new_task|run_workflow, ...} -> {reply?}                       */
+var C=window.CYPHER={api:'http://localhost:8000',token:'',lang:'en-IN',poll:15000,e:{chat:'/chat',feed:'/feed',timeline:'/timeline',agents:'/agents',models:'/models',memory:'/memory',system:'/system',context:'/context',briefing:'/briefing',search:'/search',command:'/command',list:'/list/',counts:'/counts'}},online=null,FEED=[],nop=function(){};
+function api(p,body){var o={headers:{'Content-Type':'application/json'}};if(C.token)o.headers.Authorization='Bearer '+C.token;if(body){o.method='POST';o.body=JSON.stringify(body)}
+return fetch(C.api+p,o).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(j){link(true);return j},function(e){link(false);throw e})}
+function link(ok){if(online===ok)return;online=ok;var d=document.querySelector('.pill .dt');if(d){d.style.background=ok?'':'#ffb454';d.parentNode.title=ok?'Backend connected':'Backend offline - showing demo data'}}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function pn(t){var h=document.querySelectorAll('.p .h>span:first-child');for(var i=0;i<h.length;i++)if(h[i].textContent.indexOf(t)===0)return h[i].closest('.p')}
+function rm(p,s){[].slice.call(p.querySelectorAll(s)).forEach(function(n){n.remove()})}
+function tg(t){t=(t||'INFO').toUpperCase();return el('span','t '+(t==='WARN'||t==='ERROR'?'t2':t==='TIP'?'t3':'t1'),t)}
+function rFeed(a){var p=pn('LIVE');if(!p)return;rm(p,'.f');a.slice(0,6).forEach(function(i){var f=el('div','f'),r=el('div','r');r.appendChild(el('span','',i.title));r.appendChild(tg(i.tag));f.appendChild(r);var m=el('span','m',i.sub||'');m.style.fontSize='11px';f.appendChild(m);p.appendChild(f)})}
+function rTime(a){var p=pn('MISSION');if(!p)return;rm(p,'.tl');a.slice(0,6).forEach(function(i){var t=el('div','tl'),s=el('span','',i.title+' ');t.appendChild(el('time','',i.time));s.appendChild(el('span','a','\u00b7 '+(i.status||'')));t.appendChild(s);p.appendChild(t)})}
+function rAgents(a){var p=pn('ACTIVE AGENTS');if(!p)return;rm(p,'.r');a.slice(0,6).forEach(function(i){var r=el('div','r'),s=el('span','m');r.appendChild(el('span','',i.name));s.appendChild(el('i','dd2'+(/active|running|online/i.test(i.status)?' on':'')));s.appendChild(document.createTextNode(i.status||''));r.appendChild(s);p.appendChild(r)})}
+function rModels(a){var p=pn('LLM STATUS');if(!p)return;rm(p,'.r');var n=0;a.slice(0,6).forEach(function(i){var ok=/connected|online|ready/i.test(i.status)&&!/not|no /i.test(i.status);if(ok)n++;var r=el('div','r');r.appendChild(el('span','',i.name));r.appendChild(el('span',ok?'a':'m',i.status));p.appendChild(r)});p.querySelector('.h span:last-child').textContent=n+' Connected'}
+function rMem(m){var p=pn('MEMORY');if(!p)return;var v=p.querySelectorAll('.r span:last-child');if(v[0])v[0].textContent=Number(m.memories).toLocaleString();if(v[1])v[1].textContent=m.sessions;if(v[2])v[2].textContent=m.tool_calls}
+function loadAll(){
+api(C.e.feed).then(function(a){FEED=a.items||a;rFeed(FEED)}).catch(nop);
+api(C.e.models).then(function(a){rModels(a.items||a)}).catch(nop);
+api(C.e.counts).then(function(c){var b=document.querySelectorAll('.nv .b');if(b[0]&&c.tasks!=null)b[0].textContent=c.tasks;if(b[1]&&c.conversations!=null)b[1].textContent=c.conversations;if(b[2]&&c.tools!=null)b[2].textContent=c.tools}).catch(nop)}
+function sys(){api(C.e.system).then(function(s){ring(0,s.cpu/100,Math.round(s.cpu)+'%','CPU');ring(1,s.ram/100,Math.round(s.ram)+'%','RAM');ring(2,s.disk/100,Math.round(s.disk)+'%','DISK');cp.textContent=(s.cores?s.cores+' cores':'')+(s.ram_gb?' \u00b7 '+s.ram_gb+' GB RAM':'')+(s.battery!=null?' \u00b7 battery '+Math.round(s.battery)+'%':'');var f=$('fb');if(f&&s.battery!=null)f.textContent='Battery at '+Math.round(s.battery)+'%'}).catch(sys0)}
+function place(){api(C.e.context).then(function(c){if(c.city)$('lcb').textContent=c.city+(c.state?', '+c.state:'');if(c.temp_c!=null)$('wxb').textContent=Math.round(c.temp_c)+'\u00b0C '+(c.condition||'')}).catch(nop)}
+/* drawer */
+var dr=el('aside','p'),nv=[].slice.call(document.querySelectorAll('.nv'));dr.id='dr';dr.setAttribute('role','dialog');dr.setAttribute('aria-label','Details');document.body.appendChild(dr);
+function closeDr(){dr.classList.remove('on');nv.forEach(function(x){x.classList.remove('on')});nv[0].classList.add('on')}
+function openDr(t,items,pick){dr.textContent='';var h=el('div','h'),x=el('button','sd','CLOSE');h.appendChild(el('span','',t.toUpperCase()));x.onclick=closeDr;h.appendChild(x);dr.appendChild(h);
+if(online===false)dr.appendChild(el('div','m','Backend offline \u2014 showing demo data'));
+if(!items||!items.length)dr.appendChild(el('div','m','Nothing here yet.'));
+(items||[]).forEach(function(i){var n;if(pick){n=el('button','q',i.title+(i.sub?' \u2014 '+i.sub:''));n.onclick=function(){pick(i)}}else{n=el('div','f');var r=el('div','r');r.appendChild(el('span','',i.title));if(i.badge)r.appendChild(tg(i.badge));n.appendChild(r);if(i.sub)n.appendChild(el('span','m',i.sub))}dr.appendChild(n)});
+dr.classList.add('on')}
+var DEMO={tasks:[{title:'Polish panel spacing',sub:'Overdue',badge:'WARN'},{title:'Review 3 pull requests',sub:'GitHub'},{title:'Finalize HUD spacing',sub:'Today 12:00 PM'}],memory:[{title:'3,380 memories stored',sub:'Demo data'}],conversations:[{title:'Voice pipeline planning',sub:'Yesterday'},{title:'Design review notes',sub:'Monday'}],tools:[{title:'Calendar',sub:'Connected'},{title:'Browser',sub:'Standby'}],workflows:[{id:'morning',title:'Morning setup',sub:'Run now'}],calendar:[{title:'Daily Standup',sub:'9:30 AM \u00b7 Done'},{title:'Design review',sub:'4:30 PM'}]};
+function list(k,label,pick){api(C.e.list+k).then(function(a){openDr(label,a.items||a,pick)}).catch(function(){openDr(label,DEMO[k],pick)})}
+function say(a){a=(a||'').trim()||'Done.';$('cr').textContent=a;$('cs').textContent=a;speak(a)}
+function runCmd(c,x){var b={command:c};for(var k in x)b[k]=x[k];api(C.e.command,b).then(function(r){if(r&&r.reply)say(r.reply);loadAll()}).catch(function(){say('The backend is offline, so I could not do that.')})}
+function ask(q,ctx){q=(q||'').trim();if(!q)return;buf='';busy=true;if(window.speechSynthesis)speechSynthesis.cancel();
+$('cu').textContent=q;$('cl').textContent='\u201c'+q+'\u201d';st('s-think');
+api(C.e.chat,{message:q,context:ctx||'',history:hist}).then(function(r){var a=r.reply||r.text||r.message||'';hist.push({role:'user',content:q},{role:'assistant',content:a});hist=hist.slice(-12);say(a);if(r.refresh)loadAll()}).catch(function(){say('The backend is offline. '+local(q))})}
+/* nav, buttons, search */
+var NV=['','tasks','memory','conversations','tools','workflows'];
+nv.forEach(function(b,i){b.onclick=function(){nv.forEach(function(x){x.classList.remove('on')});b.classList.add('on');if(!NV[i]){closeDr();return}list(NV[i],b.firstChild.textContent.trim(),NV[i]==='workflows'?function(w){closeDr();runCmd('run_workflow',{id:w.id})}:null)}});
+var qb=document.querySelectorAll('.q');
+qb[0].onclick=function(){var t=window.prompt('New task title?');if(t)runCmd('new_task',{title:t})};
+qb[1].onclick=function(){list('calendar','Calendar')};
+qb[3].onclick=function(){list('workflows','Workflows',function(w){closeDr();runCmd('run_workflow',{id:w.id})})};
+$('brief').onclick=function(){busy=true;st('s-think');api(C.e.briefing).then(function(r){say(r.text||r.reply)}).catch(function(){busy=false;ask('Give me my executive briefing for today.')})};
+document.querySelector('.srch input').addEventListener('keydown',function(e){if(e.key!=='Enter'||!this.value.trim())return;var v=this.value.trim();api(C.e.search+'?q='+encodeURIComponent(v)).then(function(a){openDr('Search: '+v,a.items||a)}).catch(function(){openDr('Search: '+v,[])})});
+document.querySelector('[aria-label="Notifications"]').onclick=function(){openDr('Notifications',FEED.length?FEED.map(function(f){return{title:f.title,sub:f.sub,badge:f.tag}}):[{title:'Design review with the product team',badge:'INFO'},{title:'2 tasks are overdue',badge:'WARN'}])};
+document.querySelector('[aria-label="Operator profile"]').onclick=function(){openDr('Connection',[{title:'Backend',sub:C.api},{title:'Status',sub:online?'Connected':'Offline (demo data)'}])};
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDr()});
+/* native voice: continuous wake word + push to talk */
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,want=false,push=false;
+function rc(){if(rec)return rec;if(!SR)return null;rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=C.lang;
+rec.onstart=function(){lst=true};
+rec.onresult=function(e){for(var i=e.resultIndex;i<e.results.length;i++){var r=e.results[i],t=r[0].transcript.trim();if(!t)continue;if(r.isFinal)fin2(t);else if(!busy){if(wake&&!awake)$('ci').textContent='Hearing: \u201c'+t+'\u201d';else lv(t)}}};
+rec.onerror=function(e){if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;wake=false;hf.checked=false;err('Microphone permission was denied.')}};
+rec.onend=function(){lst=false;if(want)setTimeout(function(){try{rec.start()}catch(x){}},300);else if(push){push=false;st('s-idle')}};
+return rec}
+function fin2(t){if(busy)return;
+if(wake){var m=wk(t);
+if(awake){clearTimeout(aw);awake=false;ask(m?m:t);return}
+if(m===null){$('ci').textContent='Heard \u201c'+t+'\u201d. Say \u201cHey Cypher\u201d first.';return}
+if(m){ask(m)}else{awake=true;st('s-listen');lv('');$('cl').textContent='Yes? I\u2019m listening\u2026';clearTimeout(aw);aw=setTimeout(function(){awake=false;st('s-idle')},8000)}
+return}
+if(push){push=false;want=false;try{rec.stop()}catch(x){}ask(t)}}
+function nmic(){if(window.speechSynthesis)speechSynthesis.cancel();var r=rc();if(!r){err('Voice input needs Chrome or Edge.');return}
+if(wake){awake=true;st('s-listen');lv('');clearTimeout(aw);aw=setTimeout(function(){awake=false;st('s-idle')},8000);return}
+if(push){try{r.stop()}catch(x){}return}
+push=true;want=false;busy=false;st('s-listen');lv('');try{r.start()}catch(x){}}
+$('mic').onclick=nmic;$('qv').onclick=nmic;qb[2].onclick=nmic;
+hf.addEventListener('click',function(e){e.stopImmediatePropagation();
+if(hf.checked){var r=rc();if(!r){hf.checked=false;err('Voice input needs Chrome or Edge.');return}
+armed=true;wake=true;awake=false;busy=false;want=true;$('ci').textContent='Say \u201cHey Cypher\u201d, then your command.';st('s-idle');try{r.start()}catch(x){}}
+else{wake=false;want=false;awake=false;clearTimeout(aw);try{rec&&rec.stop()}catch(x){}st('s-idle')}},true);
+document.addEventListener('click',function(e){if(armed)return;if(e.target.closest&&e.target.closest('button,input,label,a,select'))return;armed=true;hf.click()});
+loadAll();setInterval(loadAll,C.poll);sys();setInterval(sys,5000);place();setInterval(place,1800000);
+</script>
+</body>
+</html>
